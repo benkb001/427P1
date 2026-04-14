@@ -46,6 +46,15 @@ function makeSquare() {
         0.235, 0.702, 0.443,
       ],
     },
+    a_normal: {
+      numComponents: 3, 
+      data: [
+        0, 1, 0,
+        0, 1, 0,
+        0, 1, 0,
+        0, 1, 0
+      ]
+    },
     indices: [0, 2, 1, 0, 3, 2],
   };
 }

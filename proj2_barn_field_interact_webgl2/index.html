@@ -42,19 +42,24 @@
 <body>
   <div id="instructions">
     <h3>Interactive Demo</h3>
-    <p>Control the blue player as it moves through the green field, interacting with the tree and barn.</p>
     <p><strong>Controls:</strong></p>
-    <p><kbd>W</kbd> - Move forward (TODO)</p>
+    <p><kbd>W</kbd> - Move forward</p>
     <p><kbd>S</kbd> - Move backward</p>
-    <p><kbd>A</kbd> - Turn left (TODO)</p>
-    <p><kbd>D</kbd> - Turn right (TODO)</p>
-    <p><strong>Note:</strong> The player cannot run into the barn or tree. You must navigate around them.</p>
+    <p><kbd>A</kbd> - Turn left</p>
+    <p><kbd>D</kbd> - Turn right</p>
+    <button id="L1">Set Light 1</button>
+    <button id="L2">Set Light 2</button>
+    <button id="L3">Set Light 3</button>
   </div>
   <canvas id="canvas"></canvas>
   <script src="https://webgl2fundamentals.org/webgl/resources/m4.js"></script>
   <script src="https://webgl2fundamentals.org/webgl/resources/twgl-full.min.js"></script>
   <script src="shaders.js"></script>
   <script src="geometry.js"></script>
-  <script src="game.js"></script>
+  <script type="module" src="game.js"></script>
+  <a href="fish.txt"></a>
+  <a href="human.txt"></a>
+  <a href="anne.txt"></a>
+  <a href="player.txt"></a>
 </body>
 </html>

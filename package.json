@@ -1,0 +1,26 @@
+{
+  "name": "computer-graphics-course-demos-v2",
+  "version": "1.0.0",
+  "description": "CMSC427 P1",
+  "dependencies": {
+    "webgl-obj-loader": "^2.0.8"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "parcel": "^2.16.4"
+  },
+  "scripts": {
+    "start": "parcel index.html",
+    "build": "parcel build index.html"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JieSLi/computer-graphics-course-demos-v2.git"
+  },
+  "author": "Benjamin Bradford",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/JieSLi/computer-graphics-course-demos-v2/issues"
+  },
+  "homepage": "https://github.com/JieSLi/computer-graphics-course-demos-v2#readme"
+}

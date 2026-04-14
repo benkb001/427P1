@@ -1,5 +1,9 @@
 "use strict";
 
+//OBJ LOAD FROM:
+//https://github.com/frenchtoast747/webgl-obj-loader?tab=readme-ov-file
+import * as OBJ from 'webgl-obj-loader/dist/webgl-obj-loader.js';
+
 let gl, programInfo;
 
 const scene = {
@@ -18,9 +22,6 @@ const scene = {
 // Geometry arrays (twgl-compatible format from geometry.js)
 const groundArrays = makeSquare();
 const playerBaseArrays = makeCylinder(16, 8, 2);
-const treeTrunkArrays = makeCylinder(12, 15, 2);
-const treeCanopyArrays = makeSphere(16, 8);
-const barnArrays = makeBarn();
 
 // Override cylinder colors to blue for the player
 const playerVertCount = playerBaseArrays.a_position.data.length / 3;
@@ -35,7 +36,7 @@ const playerArrays = {
 };
 
 // Mesh handles (bufferInfo + VAO), created in main()
-let groundMesh, playerMesh;
+let objectsToDraw;
 
 const tree = {
   id: "tree",
@@ -56,9 +57,32 @@ scene.objects.push(tree, barn);
 
 // --- Input ---
 
-const keys = {};
-window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
-window.addEventListener("keyup",   e => keys[e.key.toLowerCase()] = false);
+const keysFramesHeld = {};
+window.addEventListener("keydown", e => {
+    let s = e.key.toLowerCase();
+    if (!keysFramesHeld.hasOwnProperty(s)) {
+      keysFramesHeld[s] = 0;
+    }
+    keysFramesHeld[s]++;
+}); 
+
+window.addEventListener("keyup",   e => {
+  let s = e.key.toLowerCase();
+  keysFramesHeld[s] = 0;
+});
+
+function switchLight(i) {
+  let s = `L${i + 1}`;
+  const btn = document.getElementById(s);
+  btn.addEventListener('click', function() {
+    lightWorldOnOff[i] = !lightWorldOnOff[i];
+  });
+}
+
+for (let i = 0; i < 3; i++) {
+  switchLight(i);
+}
+
 
 // --- Helpers ---
 
@@ -66,17 +90,41 @@ function forwardVector(rotation) {
   return [Math.sin(rotation), 0, Math.cos(rotation)];
 }
 
-function createMesh(arrays) {
-  const bufferInfo = twgl.createBufferInfoFromArrays(gl, arrays);
-  const vao = twgl.createVAOFromBufferInfo(gl, programInfo, bufferInfo);
-  return { bufferInfo, vao };
-}
+function bufferInfoFromOBJ(meshPath) {
+  return fetch(meshPath)
+  .then(res => {
+    return res.text(); 
+  })
+  .then(text => {
+    const mesh = new OBJ.Mesh(text);
 
-function drawMesh(mesh, worldMatrix, viewProjMatrix) {
-  const matrix = m4.multiply(viewProjMatrix, worldMatrix);
-  gl.bindVertexArray(mesh.vao);
-  twgl.setUniforms(programInfo, { u_matrix: matrix });
-  twgl.drawBufferInfo(gl, mesh.bufferInfo);
+    const colorData = []; 
+    const numFaces = mesh.vertices.length / 3;
+    for (var i = 0; i < numFaces; i++) {
+      colorData.push(0.666);
+      colorData.push(0.666);
+      colorData.push(0.666);
+    }
+
+    const arrays = {
+      a_position: {
+        numComponents: 3,
+        data: mesh.vertices
+      },
+      a_color: {
+        numComponents: 3,
+        // 0x3cb371 = mediumseagreen
+        data: colorData
+      },
+      a_normal: {
+        numComponents: 3,
+        data: mesh.vertexNormals
+      },
+      indices: mesh.indices
+    };
+    const formatted = twgl.createBufferInfoFromArrays(gl, arrays);
+    return formatted;
+  });
 }
 
 // --- Player Movement ---
@@ -84,12 +132,20 @@ function drawMesh(mesh, worldMatrix, viewProjMatrix) {
 function updatePlayer() {
   const p = scene.player;
 
-  // TODO: Handle "a" key — rotate left (increase p.rotation by p.rotationSpeed)
-  // TODO: Handle "d" key — rotate right (decrease p.rotation by p.rotationSpeed)
-
   let forward = 0;
-  // TODO: Handle "w" key — move forward (set forward = 1)
-  if (keys["s"]) forward = -1;
+  if (keysFramesHeld.hasOwnProperty("s") && keysFramesHeld["s"] > 0) {
+    forward -= 1;
+  } 
+  if (keysFramesHeld.hasOwnProperty("w") && keysFramesHeld["w"] > 0) {
+    forward += 1;
+  } 
+  
+  if (keysFramesHeld.hasOwnProperty("a") && keysFramesHeld["a"] > 0) {
+    p.rotation += p.rotationSpeed; 
+  } 
+  if (keysFramesHeld.hasOwnProperty("d") && keysFramesHeld["d"] > 0) {
+    p.rotation -= p.rotationSpeed;
+  } 
 
   if (forward !== 0) {
     const dir = forwardVector(p.rotation);
@@ -145,87 +201,164 @@ function computeCamera() {
   return { position: cameraPos, target: playerCenter };
 }
 
-// --- Rendering ---
+const lightWorldPositions = [
+  [-10, 1, 3],
+  [0, 3, 3],
+  [10, 1, 3]
+];
 
-function renderPlayer(viewProj) {
-  const p = scene.player;
-  let world = m4.identity();
-  world = m4.translate(world, p.position[0], p.position[1], p.position[2]);
-  world = m4.yRotate(world, p.rotation);
-  drawMesh(playerMesh, world, viewProj);
-}
-
-function renderTree(viewProj) {
-  let world = m4.identity();
-  world = m4.translate(world, tree.position[0], tree.position[1], tree.position[2]);
-  drawMesh(tree.trunkMesh, world, viewProj);
-
-  world = m4.identity();
-  world = m4.translate(world, tree.position[0], 15, tree.position[2]);
-  drawMesh(tree.canopyMesh, world, viewProj);
-}
-
-function renderBarn(viewProj) {
-  let world = m4.identity();
-  world = m4.translate(world, barn.position[0], barn.position[1], barn.position[2]);
-  drawMesh(barn.mesh, world, viewProj);
-}
-
-function renderGround(viewProj) {
-  let world = m4.identity();
-  world = m4.scale(world, scene.ground.size, 1, scene.ground.size);
-  drawMesh(groundMesh, world, viewProj);
-}
-
-// --- Animation Loop ---
-
-function animate() {
-  updatePlayer();
-
-  twgl.resizeCanvasToDisplaySize(gl.canvas);
-  gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
-
-  gl.clearColor(0.529, 0.808, 0.922, 1.0);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-  const cam = computeCamera();
-  const view = m4.inverse(m4.lookAt(cam.position, cam.target, [0, 1, 0]));
-  const proj = m4.perspective(
-    Math.PI / 3, gl.canvas.width / gl.canvas.height, 0.1, 1000);
-  const viewProj = m4.multiply(proj, view);
-
-  renderGround(viewProj);
-  renderTree(viewProj);
-  renderBarn(viewProj);
-  renderPlayer(viewProj);
-
-  requestAnimationFrame(animate);
-}
+const lightWorldOnOff = [true, true, true];
 
 // --- Initialization ---
-
-function main() {
-  const canvas = document.querySelector("#canvas");
+async function main() {
+  var canvas = document.querySelector("#canvas");
   gl = canvas.getContext("webgl2");
   if (!gl) {
-    console.error("WebGL2 not supported");
+    console.warn("no gl");
     return;
+  } else {
+    console.log("found gl");
   }
+  
+  let anneBufferInfo = await bufferInfoFromOBJ("anne.txt");
+  let humanBufferInfo = await bufferInfoFromOBJ("human.txt");
+  let fishBufferInfo = await bufferInfoFromOBJ("fish.txt");
+  let playerBufferInfo = await bufferInfoFromOBJ("player.txt");
 
-  programInfo = twgl.createProgramInfo(gl,
-    [vertexShaderSource, fragmentShaderSource]);
+  let objects = [
+    {
+      bufferInfo: playerBufferInfo,
+      uniforms: {
+        u_color: [0.15, 0.15, 0.85, 1]
+      },
+      translation: [0, 0, 0],
+      scale: 1,
+      fragmentShader: fragmentShaderSource
+    },
+    {
+      bufferInfo: twgl.createBufferInfoFromArrays(gl, groundArrays),
+      uniforms: {
+        u_color: [0.25, 0.55, 0.15, 1]
+      },
+      translation: [0, 0, 0],
+      scale: 1000,
+      fragmentShader: fs3
+    },
+    {
+      bufferInfo: anneBufferInfo, 
+      uniforms: {
+        u_color: [0.5, 0.5, 0.5, 1]
+      },
+      translation: [-10, 3, 3],
+      scale: 5,
+      fragmentShader: fragmentShaderSource
+    },
+    {
+      bufferInfo: anneBufferInfo, 
+      uniforms: {
+        u_color: [0.5, 0.5, 0.5, 1]
+      },
+      translation: [-10, 3, -200],
+      scale: 5,
+      fragmentShader: fragmentShaderSource
+    },
+    {
+      bufferInfo: humanBufferInfo, 
+      uniforms: {
+        u_color: [0.5, 0.5, 0.5, 1]
+      },
+      translation: [0, 3, 3],
+      scale: 0.5,
+      fragmentShader: fs2
+    },
+    {
+      bufferInfo: fishBufferInfo, 
+      uniforms: {
+        u_color: [0.5, 0.5, 0.5, 1]
+      },
+      translation: [10, 3, 3],
+      scale: 5,
+      fragmentShader: fragmentShaderSource
+    }
+  ];
 
-  gl.useProgram(programInfo.program);
-  gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
+  objectsToDraw = objects.map(data => {
+    let programInfo = twgl.createProgramInfo(gl, [vertexShaderSource, data.fragmentShader]);
+    return {
+      bufferInfo: data.bufferInfo,
+      vertexArray: twgl.createVAOFromBufferInfo(gl, programInfo, data.bufferInfo),
+      uniforms: data.uniforms,
+      translation: data.translation,
+      scale: data.scale,
+      rotation: [0, 0, 0],
+      programInfo
+    }
+  });
 
-  groundMesh      = createMesh(groundArrays);
-  playerMesh      = createMesh(playerArrays);
-  tree.trunkMesh  = createMesh(treeTrunkArrays);
-  tree.canopyMesh = createMesh(treeCanopyArrays);
-  barn.mesh       = createMesh(barnArrays);
+  requestAnimationFrame(drawScene);
 
-  animate();
+  // Draw the scene.
+  function drawScene() {
+    twgl.resizeCanvasToDisplaySize(gl.canvas);
+
+    // Tell WebGL how to convert from clip space to pixels
+    gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0.529, 0.808, 0.922, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    updatePlayer();
+
+    let lightWorldCur = lightWorldPositions.map((arr, i) => {
+      return lightWorldOnOff[i] ? arr : [0, -1000000, 0];
+    });
+
+    let u_lightWorldPositions = lightWorldCur.reduce((acc, cur) => {
+      return [...acc, ...cur];
+    });
+
+    // ------ Draw the objects --------
+
+    const cam = computeCamera();
+    const view = m4.inverse(m4.lookAt(cam.position, cam.target, [0, 1, 0]));
+    const proj = m4.perspective(
+    Math.PI / 3, gl.canvas.width / gl.canvas.height, 0.1, 1000);
+    const viewProj = m4.multiply(proj, view);
+    objectsToDraw[0].translation = scene.player.position;
+    objectsToDraw[0].rotation[1] = scene.player.rotation;
+
+    const draw = function(object) {
+      let world = m4.identity();
+      const t = object.translation;
+      const r = object.rotation;
+      world = m4.translate(world, t[0], t[1], t[2]);
+      world = m4.axisRotate(world, [1, 0, 0], r[0]);
+      world = m4.axisRotate(world, [0, 1, 0], r[1]); 
+      world = m4.axisRotate(world, [0, 0, 1], r[2]);
+      world = m4.scale(world, object.scale, object.scale, object.scale);
+      const worldInverse = m4.inverse(world); 
+      const worldInverseTranspose = m4.transpose(worldInverse);
+      object.uniforms.u_worldViewProjection = m4.multiply(viewProj, world);
+      object.uniforms.u_worldInverseTranspose = worldInverseTranspose;
+      object.uniforms.u_lightWorldPositions = u_lightWorldPositions;
+            
+      let programInfo = object.programInfo;
+      gl.useProgram(programInfo.program);
+
+      // Setup all the needed attributes.
+      gl.bindVertexArray(object.vertexArray);
+
+      // Set the uniforms we just computed
+      twgl.setUniforms(programInfo, object.uniforms);
+      twgl.drawBufferInfo(gl, object.bufferInfo);
+    }
+
+    objectsToDraw.forEach(draw);
+
+    requestAnimationFrame(drawScene);
+  }
 }
 
 if (document.readyState === "loading") {
