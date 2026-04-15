@@ -4,7 +4,7 @@
 //https://github.com/frenchtoast747/webgl-obj-loader?tab=readme-ov-file
 import * as OBJ from 'webgl-obj-loader/dist/webgl-obj-loader.js';
 
-let gl, programInfo;
+let gl;
 
 const scene = {
   player: {
@@ -21,39 +21,9 @@ const scene = {
 
 // Geometry arrays (twgl-compatible format from geometry.js)
 const groundArrays = makeSquare();
-const playerBaseArrays = makeCylinder(16, 8, 2);
-
-// Override cylinder colors to blue for the player
-const playerVertCount = playerBaseArrays.a_position.data.length / 3;
-const blueColors = [];
-for (let i = 0; i < playerVertCount; i++) {
-  blueColors.push(0, 0, 1);
-}
-const playerArrays = {
-  a_position: playerBaseArrays.a_position,
-  a_color:    { numComponents: 3, data: blueColors },
-  indices:    playerBaseArrays.indices,
-};
 
 // Mesh handles (bufferInfo + VAO), created in main()
 let objectsToDraw;
-
-const tree = {
-  id: "tree",
-  position: [30, 0, -40],
-  radius: 10,
-  trunkMesh: null,
-  canopyMesh: null,
-};
-
-const barn = {
-  id: "barn",
-  position: [-40, 0, -20],
-  radius: 18,
-  mesh: null,
-};
-
-scene.objects.push(tree, barn);
 
 // --- Input ---
 
@@ -66,7 +36,7 @@ window.addEventListener("keydown", e => {
     keysFramesHeld[s]++;
 }); 
 
-window.addEventListener("keyup",   e => {
+window.addEventListener("keyup", e => {
   let s = e.key.toLowerCase();
   keysFramesHeld[s] = 0;
 });
@@ -83,7 +53,6 @@ for (let i = 0; i < 3; i++) {
   switchLight(i);
 }
 
-
 // --- Helpers ---
 
 function forwardVector(rotation) {
@@ -97,7 +66,6 @@ function bufferInfoFromOBJ(meshPath) {
   })
   .then(text => {
     const mesh = new OBJ.Mesh(text);
-    console.log(mesh);
     const colorData = []; 
     const numFaces = mesh.vertices.length / 3;
     for (var i = 0; i < numFaces; i++) {
@@ -141,6 +109,9 @@ function bufferInfoFromOBJ(meshPath) {
 function updatePlayer() {
   const p = scene.player;
 
+  //THIS CODE FULFILLS REQUIREMENT 2
+  //INPUT INSTRUCTIONS ARE ON THE WEBPAGE, PLAYERS CAN NAVIGATE USING WASD
+
   let forward = 0;
   if (keysFramesHeld.hasOwnProperty("s") && keysFramesHeld["s"] > 0) {
     forward -= 1;
@@ -170,9 +141,7 @@ function updatePlayer() {
     nextPos[0] = Math.max(-maxX, Math.min(maxX, nextPos[0]));
     nextPos[2] = Math.max(-maxZ, Math.min(maxZ, nextPos[2]));
 
-    if (!collides(nextPos, p.radius)) {
-      p.position = nextPos;
-    }
+    p.position = nextPos;
   }
 
   p.position[1] = 0;
@@ -183,16 +152,6 @@ function updatePlayer() {
   p.position[2] = Math.max(-maxZ, Math.min(maxZ, p.position[2]));
 }
 
-function collides(pos, radius) {
-  for (const obj of scene.objects) {
-    const dx = pos[0] - obj.position[0];
-    const dz = pos[2] - obj.position[2];
-    if (Math.sqrt(dx * dx + dz * dz) < radius + obj.radius) {
-      return true;
-    }
-  }
-  return false;
-}
 
 // --- Camera ---
 
@@ -210,12 +169,16 @@ function computeCamera() {
   return { position: cameraPos, target: playerCenter };
 }
 
+//THIS CODE FULFILLS REQUIREMENT 1.A, ALONG WITH THE SHADERS
+//PLEASE CLICK THE LIGHT 1, 2, AND 3 BUTTONS TO SEE THE 
+//EFFECTS OF TURNING OFF THE LIGHTS, AND THAT THERE ARE 
+//3 DIFFERENT POSITIONS FOR THE POINT LIGHTS 
+
 const lightWorldPositions = [
   [-10, 1, 3],
   [0, 3, 3],
   [10, 1, 3]
 ];
-
 const lightWorldOnOff = [true, true, true];
 
 // --- Initialization ---
@@ -241,7 +204,8 @@ async function main() {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
                 new Uint8Array([0, 0, 255, 255]));
   
-  // Asynchronously load an image
+  // THIS CODE FULFILLS REQUIREMENT 3.C, A TEXTURE, SEE BELOW FOR WHICH OBJECTS 
+  //USE IT AND THE 
   var image = new Image();
   image.src = "metal.png";
   image.addEventListener('load', function() {
@@ -253,29 +217,32 @@ async function main() {
 
   let objects = [
     {
+      //THIS OBJECT FULFILLS REQUIREMENT 1.C, VISIBLE PLAYER 
       bufferInfo: playerBufferInfo,
       uniforms: {
         u_color: [0.15, 0.15, 0.85, 1],
-        u_texture: texture
+        u_texture: texture //USES TEXTURE
       },
       translation: [0, 0, 0],
       scale: 1,
-      fragmentShader: fragmentShaderSource
+      fragmentShader: fragmentShaderSource //USES SHADER 1, simple
     },
     {
+      //THIS OBJECT FULFILLS REQUIREMENT 1.A, PLANE ON THE GROUND
       bufferInfo: twgl.createBufferInfoFromArrays(gl, groundArrays),
       uniforms: {
         u_color: [0.25, 0.55, 0.15, 1]
       },
       translation: [0, 0, 0],
       scale: 1000,
-      fragmentShader: fs3
+      fragmentShader: fs3 //USES SHADER 3, CHECKERBOARD
     },
+    //THE NEXT THREE OBJECTS FULFILL REQUIREMENT 1.B, 3 NON PLAYER OBJECTS
     {
       bufferInfo: anneBufferInfo, 
       uniforms: {
         u_color: [0.5, 0.5, 0.5, 1],
-        u_texture: texture
+        u_texture: texture //Uses texture
       },
       translation: [-10, 3, 3],
       scale: 5,
@@ -288,13 +255,13 @@ async function main() {
       },
       translation: [0, 3, 3],
       scale: 0.5,
-      fragmentShader: fs2
+      fragmentShader: fs2 //USES SHADER 2, COLOR VARIES BY NORMAL
     },
     {
       bufferInfo: fishBufferInfo, 
       uniforms: {
         u_color: [0.5, 0.5, 0.5, 1],
-        u_texture: texture
+        u_texture: texture // uses texture
       },
       translation: [10, 3, 3],
       scale: 5,
