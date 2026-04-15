@@ -6,6 +6,7 @@ var vertexShaderSource = `#version 300 es
 // It will receive data from a buffer
 in vec4 a_position;
 in vec3 a_normal;
+in vec2 a_texcoord;
 
 uniform vec3 u_lightWorldPositions[3];
 
@@ -17,12 +18,14 @@ uniform mat4 u_worldInverseTranspose;
 out vec3 v_normal;
 out vec3 v_surfaceToLights[3];
 out vec3 v_position;
+out vec2 v_texcoord;
 
 // all shaders have a main function
 void main() {
   // Multiply the position by the matrix.
   gl_Position = u_worldViewProjection * a_position;
   v_position = vec3(gl_Position[0], gl_Position[1], gl_Position[2]);
+  v_texcoord = a_texcoord;
 
   // orient the normals and pass to the fragment shader
   v_normal = mat3(u_worldInverseTranspose) * a_normal;
@@ -45,8 +48,10 @@ precision highp float;
 // Passed in and varied from the vertex shader.
 in vec3 v_normal;
 in vec3 v_surfaceToLights[3];
+in vec2 v_texcoord;
 
 uniform vec4 u_color;
+uniform sampler2D u_texture;
 
 // we need to declare an output for the fragment shader
 out vec4 outColor;
@@ -63,7 +68,7 @@ void main() {
 
   light = min(1.0, light);
 
-  outColor = u_color;
+  outColor = texture(u_texture, v_texcoord);
   outColor.rgb *= light;
 }
 `;

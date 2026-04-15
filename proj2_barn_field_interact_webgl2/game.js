@@ -97,13 +97,18 @@ function bufferInfoFromOBJ(meshPath) {
   })
   .then(text => {
     const mesh = new OBJ.Mesh(text);
-
+    console.log(mesh);
     const colorData = []; 
     const numFaces = mesh.vertices.length / 3;
     for (var i = 0; i < numFaces; i++) {
       colorData.push(0.666);
       colorData.push(0.666);
       colorData.push(0.666);
+    }
+
+    const textures = mesh.textures;
+    while (textures.length < mesh.indices.length / 2) {
+      textures.push(0);
     }
 
     const arrays = {
@@ -119,6 +124,10 @@ function bufferInfoFromOBJ(meshPath) {
       a_normal: {
         numComponents: 3,
         data: mesh.vertexNormals
+      },
+      a_texcoord: {
+        numComponents: 2,
+        data: textures
       },
       indices: mesh.indices
     };
@@ -225,11 +234,29 @@ async function main() {
   let fishBufferInfo = await bufferInfoFromOBJ("fish.txt");
   let playerBufferInfo = await bufferInfoFromOBJ("player.txt");
 
+  var texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  
+  // Fill the texture with a 1x1 blue pixel.
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+                new Uint8Array([0, 0, 255, 255]));
+  
+  // Asynchronously load an image
+  var image = new Image();
+  image.src = "metal.png";
+  image.addEventListener('load', function() {
+    // Now that the image has loaded make copy it to the texture.
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  });
+
   let objects = [
     {
       bufferInfo: playerBufferInfo,
       uniforms: {
-        u_color: [0.15, 0.15, 0.85, 1]
+        u_color: [0.15, 0.15, 0.85, 1],
+        u_texture: texture
       },
       translation: [0, 0, 0],
       scale: 1,
@@ -247,18 +274,10 @@ async function main() {
     {
       bufferInfo: anneBufferInfo, 
       uniforms: {
-        u_color: [0.5, 0.5, 0.5, 1]
+        u_color: [0.5, 0.5, 0.5, 1],
+        u_texture: texture
       },
       translation: [-10, 3, 3],
-      scale: 5,
-      fragmentShader: fragmentShaderSource
-    },
-    {
-      bufferInfo: anneBufferInfo, 
-      uniforms: {
-        u_color: [0.5, 0.5, 0.5, 1]
-      },
-      translation: [-10, 3, -200],
       scale: 5,
       fragmentShader: fragmentShaderSource
     },
@@ -274,7 +293,8 @@ async function main() {
     {
       bufferInfo: fishBufferInfo, 
       uniforms: {
-        u_color: [0.5, 0.5, 0.5, 1]
+        u_color: [0.5, 0.5, 0.5, 1],
+        u_texture: texture
       },
       translation: [10, 3, 3],
       scale: 5,
